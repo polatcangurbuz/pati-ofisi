@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pati Ofisi</title>
+<style>
+  /* Brand colours: video/src/theme.ts defaultColors. Chart series (--s1..4) are the validated data palette. */
+  :root {
+    --page: #FFF6EC; --surface: #ffffff; --ink: #2B2D42; --ink2: #6b6d80; --grid: #f0e4d6; --axis: #d9c9b6;
+    --mint: #7ED9C3; --peach: #FFB38A; --lilac: #B9A7FF; --accent: #FFC93C; --pink: #FF9EB5; --sky: #9CCBFF;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --good: #1f9d6b;
+    --shadow: 0 6px 0 rgba(43,45,66,.12);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 700 14px/1.45 "Nunito", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
+  h1, h2, .v, .room b { font-family: "Baloo 2", "Nunito", "Segoe UI", system-ui, sans-serif; font-weight: 800; }
+  h1 { font-size: 30px; margin: 0; line-height: 1.1; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .sub { color: var(--ink2); margin: 6px 0 18px; }
+  .card { background: var(--surface); border-radius: 22px; padding: 18px; box-shadow: var(--shadow); }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin-bottom: 20px; }
+  @media (max-width: 980px) { .top { grid-template-columns: 1fr; } }
+
+  /* ---- office: isometric. The floor is one plane tilted in 3D; walls stand on it; cats and labels
+     are turned back to face the viewer (billboards). ---- */
+  .iso { position: relative; height: 600px; overflow: hidden; }
+  .floor { --tilt: 56deg; position: absolute; left: 50%; top: 54%; display: grid; grid-template-columns: repeat(5, 140px); grid-auto-rows: 140px; gap: 22px; padding: 20px;
+    background: #F3DFC4; border-radius: 26px; box-shadow: 14px 14px 0 #DFC6A4; transform-style: preserve-3d;
+    transform: translate(-50%, -50%) scale(var(--fit, 1)) rotateX(var(--tilt)) rotateZ(-45deg); }
+  .room { position: relative; cursor: pointer; border-radius: 6px; background: color-mix(in srgb, var(--tone) 38%, #fff); transform-style: preserve-3d; outline: 0; }
+  .room.patron { grid-column: span 2; }
+  .room::before, .room::after { content: ""; position: absolute; background: var(--tone); }
+  .room::before { left: 0; right: 0; top: 0; height: 54px; transform-origin: top; transform: rotateX(90deg); }
+  .room::after { top: 0; bottom: 0; right: 0; width: 54px; transform-origin: right; transform: rotateY(90deg); filter: brightness(.88); }
+  .room .rug { position: absolute; inset: 26% 22%; border-radius: 10px; background: var(--tone); opacity: .75; }
+  .room.sel { box-shadow: 0 0 0 5px var(--ink); }
+  .room:focus-visible { box-shadow: 0 0 0 5px var(--s1); }
+  .stand { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; transform: rotateZ(45deg) rotateX(calc(-1 * var(--tilt))); }
+  .stand > div { position: absolute; left: -75px; bottom: 0; width: 150px; display: flex; flex-direction: column; align-items: center; transition: transform .12s; }
+  .room:hover .stand > div { transform: translateY(-5px); }
+  .stand svg { width: 124px; height: 96px; display: block; margin-bottom: 14px; }
+  .room.patron .stand svg { width: 150px; height: 116px; }
+  .tag { position: absolute; bottom: 0; background: #fff; border-radius: 12px; padding: 2px 8px 3px; box-shadow: 0 4px 0 rgba(43,45,66,.14); max-width: 150px; text-align: left; }
+  .tag b { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+  .tag b i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--axis); }
+  .working .tag b i { background: var(--good); animation: pulse 1.1s infinite; }
+  .tag small { display: block; color: var(--ink2); font-size: 11px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .working .tag small { color: var(--good); }
+  .asleep .cat { opacity: .92; }
+  .paw { animation: tap .28s infinite alternate; }
+  .paw.r { animation-delay: .14s; }
+  .screen { animation: glow 1.4s infinite alternate; }
+  .zzz text { animation: zzz 2.6s infinite; opacity: 0; }
+  .zzz text:nth-child(2) { animation-delay: .8s; }
+  .zzz text:nth-child(3) { animation-delay: 1.6s; }
+  .tail { transform-origin: 104px 100px; animation: wag 2.2s infinite alternate ease-in-out; }
+  @keyframes tap { to { transform: translateY(-5px); } }
+  @keyframes glow { from { opacity: .55; } to { opacity: 1; } }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(31,157,107,.25); } }
+  @keyframes zzz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, -22px); } }
+  @keyframes wag { to { transform: rotate(14deg); } }
+  @media (prefers-reduced-motion: reduce) { .paw, .screen, .zzz text, .tail, .working .badge i { animation: none; } .zzz text { opacity: 1; } }
+
+  /* ---- detail panel ---- */
+  .detail { position: sticky; top: 16px; }
+  .detail .who { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .detail .who span { font-size: 30px; }
+  .detail p { margin: 0 0 12px; color: var(--ink2); font-size: 13px; }
+  .kv { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: 13px; margin-bottom: 14px; }
+  .kv dt { color: var(--ink2); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 99px; background: var(--grid); }
+  .pill.on { background: var(--mint); }
+  .mini { font-size: 12px; border-top: 2px solid var(--grid); padding-top: 10px; }
+  .mini div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .mini div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
+
+  /* ---- numbers ---- */
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 16px; }
+  .filters label { color: var(--ink2); display: flex; gap: 6px; align-items: center; }
+  select { font: inherit; color: var(--ink); background: var(--surface); border: 2px solid var(--axis); border-radius: 12px; padding: 5px 8px; max-width: 340px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .tile .k { color: var(--ink2); font-size: 13px; }
+  .tile .v { font-size: 30px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tile .n { color: var(--ink2); font-size: 12px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--ink2); font-size: 12px; margin-bottom: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 92px; gap: 10px; align-items: center; padding: 4px 0; }
+  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .name small { color: var(--ink2); display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { display: flex; gap: 2px; height: 16px; border-left: 2px solid var(--axis); }
+  .bar span { height: 100%; min-width: 1px; }
+  .bar span:last-child { border-radius: 0 4px 4px 0; }
+  .empty { color: var(--ink2); padding: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 2px solid var(--grid); vertical-align: top; }
+  th { color: var(--ink2); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.task { max-width: 380px; color: var(--ink2); }
+  td.task b { color: var(--ink); display: block; }
+  .scroll { overflow-x: auto; }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 12px; display: none; z-index: 5; white-space: nowrap; }
+  #tip div { display: flex; justify-content: space-between; gap: 16px; }
+  #tip b { display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🐾 Pati Ofisi</h1>
+  <p class="sub" id="sub">Yükleniyor…</p>
+  <div class="top">
+    <div class="iso" id="iso"><div class="floor" id="office"></div></div>
+    <aside class="card detail" id="detail"></aside>
+  </div>
+  <div class="filters">
+    <label>Oturum <select id="fSession"></select></label>
+    <label>İş <select id="fJob"></select></label>
+    <label><input type="checkbox" id="fPatron"> Patron oturumunu grafiklere kat</label>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="charts">
+    <section class="card"><h2>Ajana göre token</h2><div class="legend" id="legend1"></div><div id="byAgent"></div></section>
+    <section class="card"><h2>İşe göre token</h2><div class="legend" id="legend2"></div><div id="byJob"></div></section>
+  </div>
+  <section class="card"><h2>Çalışmalar</h2><div class="scroll"><table id="runs"></table></div></section>
+</main>
+<div id="tip"></div>
+<script>
+// Filled in only in a published snapshot (node scripts/ajan_raporu.mjs --static); null = live page.
+const SNAPSHOT = {"generatedAt":"2026-12-13T11:54:44.891Z","roster":[{"name":"analitik","model":"haiku","description":""},{"name":"fikir-uretici","model":"sonnet","description":""},{"name":"ilan-takipcisi","model":"haiku","description":""},{"name":"kalite-kontrol","model":"sonnet","description":""},{"name":"senarist","model":"sonnet","description":""},{"name":"soru-yazari","model":"opus","description":""},{"name":"sosyal-medya","model":"haiku","description":""},{"name":"takvim-planlayici","model":"haiku","description":""},{"name":"veri-isleyici","model":"haiku","description":""},{"name":"video-uretici","model":"sonnet","description":""},{"name":"web-arastirmaci","model":"sonnet","description":""}],"runs":[{"session":"oturum-1","kind":"agent","agent":"soru-yazari","description":"","task":"","jobs":[],"tokens":{"input":4,"cacheWrite":16786,"cacheRead":8144,"output":261},"model":"claude-opus-5-5","models":["claude-opus-5-5"],"turns":2,"tools":{},"lastTool":"","first":"2026-12-13T10:20:42.667Z","last":"2026-12-13T10:20:52.252Z","finished":true,"mtimeMs":0},{"session":"oturum-1","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":10,"cacheWrite":55350,"cacheRead":97207,"output":9584},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-13T09:32:25.399Z","last":"2026-12-13T09:33:18.032Z","finished":true,"mtimeMs":0},{"session":"oturum-1","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":356,"cacheWrite":2177292,"cacheRead":35983717,"output":271089},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":171,"tools":{},"lastTool":"","first":"2026-12-13T07:26:31.161Z","last":"2026-12-13T11:54:41.701Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":19388,"cacheRead":22268,"output":3099},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-12T11:30:44.421Z","last":"2026-12-12T11:31:08.637Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["YP-20261212-02"],"tokens":{"input":10,"cacheWrite":29823,"cacheRead":92298,"output":3485},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-12T09:43:07.956Z","last":"2026-12-12T09:44:11.165Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"senarist","description":"","task":"","jobs":["YP-20261212-02"],"tokens":{"input":6,"cacheWrite":23324,"cacheRead":29555,"output":3725},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-12T09:38:45.349Z","last":"2026-12-12T09:39:12.490Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["YP-20261212-01"],"tokens":{"input":14,"cacheWrite":33091,"cacheRead":159283,"output":3743},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":7,"tools":{},"lastTool":"","first":"2026-12-12T09:22:32.640Z","last":"2026-12-12T09:23:31.785Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"senarist","description":"","task":"","jobs":["YP-20261212-01"],"tokens":{"input":8,"cacheWrite":35535,"cacheRead":62392,"output":7028},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-12T09:16:22.860Z","last":"2026-12-12T09:17:17.726Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["YP-20261212-01"],"tokens":{"input":16,"cacheWrite":49981,"cacheRead":229904,"output":13134},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":8,"tools":{},"lastTool":"","first":"2026-12-12T09:14:50.692Z","last":"2026-12-12T09:15:59.928Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"soru-yazari","description":"","task":"","jobs":["KP-20261211-02","YP-20261212-02"],"tokens":{"input":8,"cacheWrite":21959,"cacheRead":51424,"output":1995},"model":"claude-opus-5-5","models":["claude-opus-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-12T09:04:19.404Z","last":"2026-12-12T09:04:42.405Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":10,"cacheWrite":28572,"cacheRead":100098,"output":3255},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-12T08:57:48.646Z","last":"2026-12-12T08:58:27.858Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["YP-20261212-02"],"tokens":{"input":20,"cacheWrite":33864,"cacheRead":253889,"output":5389},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":10,"tools":{},"lastTool":"","first":"2026-12-12T08:56:54.886Z","last":"2026-12-12T08:58:26.205Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["MP-20261212-02"],"tokens":{"input":6,"cacheWrite":25058,"cacheRead":42519,"output":2483},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-12T08:54:03.306Z","last":"2026-12-12T08:54:26.280Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["YP-20261212-02"],"tokens":{"input":16,"cacheWrite":31405,"cacheRead":189838,"output":2819},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":8,"tools":{},"lastTool":"","first":"2026-12-12T08:54:03.293Z","last":"2026-12-12T08:56:35.019Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"senarist","description":"","task":"","jobs":["YP-20261212-02","KP-20261211-02"],"tokens":{"input":8,"cacheWrite":31691,"cacheRead":67543,"output":4549},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-12T08:52:07.433Z","last":"2026-12-12T08:52:41.899Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":14,"cacheWrite":41100,"cacheRead":198477,"output":6266},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":7,"tools":{},"lastTool":"","first":"2026-12-12T08:51:46.614Z","last":"2026-12-12T08:53:00.565Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["YP-20261212-02","KP-20261211-02"],"tokens":{"input":8,"cacheWrite":23877,"cacheRead":64907,"output":3730},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-12T08:51:26.238Z","last":"2026-12-12T08:51:52.412Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["MP-20261212-02"],"tokens":{"input":12,"cacheWrite":37168,"cacheRead":143594,"output":4492},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":6,"tools":{},"lastTool":"","first":"2026-12-12T08:51:25.502Z","last":"2026-12-12T08:52:26.494Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["YP-20261212-02"],"tokens":{"input":18,"cacheWrite":26697,"cacheRead":184081,"output":5074},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":9,"tools":{},"lastTool":"","first":"2026-12-12T08:49:19.451Z","last":"2026-12-12T08:51:11.852Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["MP-20261212-02"],"tokens":{"input":12,"cacheWrite":25847,"cacheRead":108840,"output":2313},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":6,"tools":{},"lastTool":"","first":"2026-12-12T08:49:03.044Z","last":"2026-12-12T08:51:09.757Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"senarist","description":"","task":"","jobs":["MP-20261212-02"],"tokens":{"input":10,"cacheWrite":34525,"cacheRead":96310,"output":6213},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-12T08:47:27.795Z","last":"2026-12-12T08:48:19.557Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":30,"cacheWrite":30289,"cacheRead":371001,"output":3143},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":15,"tools":{},"lastTool":"","first":"2026-12-12T08:47:27.315Z","last":"2026-12-12T08:49:24.731Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["MP-20261212-02"],"tokens":{"input":14,"cacheWrite":32812,"cacheRead":155500,"output":9982},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":7,"tools":{},"lastTool":"","first":"2026-12-12T08:46:17.428Z","last":"2026-12-12T08:47:11.511Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"senarist","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":8,"cacheWrite":33828,"cacheRead":69913,"output":7507},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-12T08:46:16.969Z","last":"2026-12-12T08:47:10.991Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":10,"cacheWrite":40712,"cacheRead":106221,"output":3838},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-12T08:44:07.708Z","last":"2026-12-12T08:45:40.935Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"senarist","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":6,"cacheWrite":29569,"cacheRead":34842,"output":5488},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-12T08:43:15.380Z","last":"2026-12-12T08:43:54.946Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":8,"cacheWrite":37459,"cacheRead":63551,"output":11419},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-12T08:42:01.513Z","last":"2026-12-12T08:42:51.556Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"soru-yazari","description":"","task":"","jobs":["YP-20261212-02","YP-20261212-07"],"tokens":{"input":14,"cacheWrite":26104,"cacheRead":122250,"output":4228},"model":"claude-opus-5-5","models":["claude-opus-5-5"],"turns":7,"tools":{},"lastTool":"","first":"2026-12-12T08:40:02.873Z","last":"2026-12-12T08:40:51.631Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["YP-20261212-01"],"tokens":{"input":20,"cacheWrite":38974,"cacheRead":241844,"output":9010},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":10,"tools":{},"lastTool":"","first":"2026-12-12T08:40:01.551Z","last":"2026-12-12T08:43:55.339Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["MP-20261212-02","MP-20261212-01"],"tokens":{"input":44,"cacheWrite":72856,"cacheRead":892111,"output":19432},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":21,"tools":{},"lastTool":"","first":"2026-12-12T08:40:01.539Z","last":"2026-12-12T08:45:49.608Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"ilan-takipcisi","description":"","task":"","jobs":["MP-20261212-01"],"tokens":{"input":6,"cacheWrite":34801,"cacheRead":46286,"output":6333},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-12T08:40:01.527Z","last":"2026-12-12T08:40:45.606Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"ilan-takipcisi","description":"","task":"","jobs":[],"tokens":{"input":14,"cacheWrite":86501,"cacheRead":177288,"output":11801},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":6,"tools":{},"lastTool":"","first":"2026-12-12T08:34:53.728Z","last":"2026-12-12T08:37:12.592Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"ilan-takipcisi","description":"","task":"","jobs":[],"tokens":{"input":22,"cacheWrite":108485,"cacheRead":406793,"output":48021},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":11,"tools":{},"lastTool":"","first":"2026-12-12T08:30:37.333Z","last":"2026-12-12T08:34:25.815Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"ilan-takipcisi","description":"","task":"","jobs":[],"tokens":{"input":26,"cacheWrite":43732,"cacheRead":359370,"output":10782},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":13,"tools":{},"lastTool":"","first":"2026-12-12T08:24:03.165Z","last":"2026-12-12T08:26:15.817Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"agent","agent":"fikir-uretici","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":22155,"cacheRead":26285,"output":5095},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-12T08:24:03.085Z","last":"2026-12-12T08:24:46.978Z","finished":true,"mtimeMs":0},{"session":"oturum-2","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":528,"cacheWrite":2102150,"cacheRead":60199338,"output":225653},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":241,"tools":{},"lastTool":"","first":"2026-12-12T08:23:07.200Z","last":"2026-12-12T14:53:17.808Z","finished":true,"mtimeMs":0},{"session":"oturum-3","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":64,"cacheWrite":235321,"cacheRead":3132326,"output":50881},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":32,"tools":{},"lastTool":"","first":"2026-12-12T08:10:05.017Z","last":"2026-12-12T08:20:12.670Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":21082,"cacheRead":36144,"output":2305},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T19:06:19.079Z","last":"2026-12-11T19:06:45.162Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":21082,"cacheRead":36144,"output":2305},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T19:06:19.079Z","last":"2026-12-11T19:06:45.162Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":29589,"cacheRead":37991,"output":4567},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T19:02:21.898Z","last":"2026-12-11T19:03:08.610Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":29589,"cacheRead":37991,"output":4567},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T19:02:21.898Z","last":"2026-12-11T19:03:08.610Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":12,"cacheWrite":21441,"cacheRead":70704,"output":1907},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T18:58:46.916Z","last":"2026-12-11T19:00:15.009Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":12,"cacheWrite":21441,"cacheRead":70704,"output":1907},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T18:58:46.916Z","last":"2026-12-11T19:00:15.009Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"senarist","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":24058,"cacheRead":28801,"output":4432},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T18:57:22.223Z","last":"2026-12-11T18:57:57.826Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"senarist","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":24058,"cacheRead":28801,"output":4432},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T18:57:22.223Z","last":"2026-12-11T18:57:57.826Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":18,"cacheWrite":50641,"cacheRead":274969,"output":21215},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":9,"tools":{},"lastTool":"","first":"2026-12-11T18:55:06.157Z","last":"2026-12-11T18:56:38.786Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":18,"cacheWrite":50641,"cacheRead":274969,"output":21215},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":9,"tools":{},"lastTool":"","first":"2026-12-11T18:55:06.157Z","last":"2026-12-11T18:56:38.786Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":29668,"cacheRead":35119,"output":6639},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T18:48:22.689Z","last":"2026-12-11T18:51:38.019Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":6,"cacheWrite":29668,"cacheRead":35119,"output":6639},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T18:48:22.689Z","last":"2026-12-11T18:51:38.019Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":30,"cacheWrite":109154,"cacheRead":504996,"output":20457},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":15,"tools":{},"lastTool":"","first":"2026-12-11T18:42:34.463Z","last":"2026-12-11T18:47:26.055Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":30,"cacheWrite":109154,"cacheRead":504996,"output":20457},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":15,"tools":{},"lastTool":"","first":"2026-12-11T18:42:34.463Z","last":"2026-12-11T18:47:26.055Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":12,"cacheWrite":27839,"cacheRead":96595,"output":3481},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":6,"tools":{},"lastTool":"","first":"2026-12-11T17:33:19.215Z","last":"2026-12-11T17:33:55.991Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"kalite-kontrol","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":12,"cacheWrite":27839,"cacheRead":96595,"output":3481},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":6,"tools":{},"lastTool":"","first":"2026-12-11T17:33:19.215Z","last":"2026-12-11T17:33:55.991Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":4,"cacheWrite":14507,"cacheRead":13408,"output":410},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":2,"tools":{},"lastTool":"","first":"2026-12-11T17:32:06.963Z","last":"2026-12-11T17:32:59.457Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":4,"cacheWrite":14507,"cacheRead":13408,"output":410},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":2,"tools":{},"lastTool":"","first":"2026-12-11T17:32:06.963Z","last":"2026-12-11T17:32:59.457Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":10,"cacheWrite":20581,"cacheRead":68785,"output":1446},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T17:31:29.672Z","last":"2026-12-11T17:31:49.703Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"video-uretici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":10,"cacheWrite":20581,"cacheRead":68785,"output":1446},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T17:31:29.672Z","last":"2026-12-11T17:31:49.703Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"senarist","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":10,"cacheWrite":22057,"cacheRead":69812,"output":3658},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T17:30:36.567Z","last":"2026-12-11T17:31:09.162Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"senarist","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":10,"cacheWrite":22057,"cacheRead":69812,"output":3658},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T17:30:36.567Z","last":"2026-12-11T17:31:09.162Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":8,"cacheWrite":18297,"cacheRead":53405,"output":2491},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-11T17:29:59.096Z","last":"2026-12-11T17:30:15.710Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":8,"cacheWrite":18297,"cacheRead":53405,"output":2491},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":4,"tools":{},"lastTool":"","first":"2026-12-11T17:29:59.096Z","last":"2026-12-11T17:30:15.710Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":8,"cacheWrite":18414,"cacheRead":26491,"output":1526},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:29:26.398Z","last":"2026-12-11T17:29:38.581Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"veri-isleyici","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":8,"cacheWrite":18414,"cacheRead":26491,"output":1526},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:29:26.398Z","last":"2026-12-11T17:29:38.581Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"soru-yazari","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":6,"cacheWrite":20314,"cacheRead":25185,"output":3664},"model":"claude-opus-5-5","models":["claude-opus-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:28:22.808Z","last":"2026-12-11T17:28:59.678Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"soru-yazari","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":6,"cacheWrite":20314,"cacheRead":25185,"output":3664},"model":"claude-opus-5-5","models":["claude-opus-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:28:22.808Z","last":"2026-12-11T17:28:59.678Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":20,"cacheWrite":30930,"cacheRead":201753,"output":6382},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":10,"tools":{},"lastTool":"","first":"2026-12-11T17:25:42.239Z","last":"2026-12-11T17:28:01.798Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["KP-20261211-02"],"tokens":{"input":20,"cacheWrite":30930,"cacheRead":201753,"output":6382},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":10,"tools":{},"lastTool":"","first":"2026-12-11T17:25:42.239Z","last":"2026-12-11T17:28:01.798Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":32,"cacheWrite":53732,"cacheRead":495187,"output":14560},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":16,"tools":{},"lastTool":"","first":"2026-12-11T17:25:41.684Z","last":"2026-12-11T17:29:04.425Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"web-arastirmaci","description":"","task":"","jobs":["KP-20261211-01"],"tokens":{"input":32,"cacheWrite":53732,"cacheRead":495187,"output":14560},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":16,"tools":{},"lastTool":"","first":"2026-12-11T17:25:41.684Z","last":"2026-12-11T17:29:04.425Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"fikir-uretici","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":19354,"cacheRead":23104,"output":4162},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:22:05.377Z","last":"2026-12-11T17:22:49.237Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"fikir-uretici","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":19354,"cacheRead":23104,"output":4162},"model":"claude-sonnet-5-5","models":["claude-sonnet-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:22:05.377Z","last":"2026-12-11T17:22:49.237Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":62821,"cacheRead":46566,"output":13574},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:12:09.922Z","last":"2026-12-11T17:13:11.915Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":62821,"cacheRead":46566,"output":13574},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T17:12:09.922Z","last":"2026-12-11T17:13:11.915Z","finished":true,"mtimeMs":0},{"session":"oturum-4","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":474,"cacheWrite":3953532,"cacheRead":57774709,"output":383768},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":219,"tools":{},"lastTool":"","first":"2026-12-11T15:15:33.638Z","last":"2026-12-11T20:39:10.827Z","finished":true,"mtimeMs":0},{"session":"oturum-5","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":370,"cacheWrite":1373325,"cacheRead":38961371,"output":264307},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":170,"tools":{},"lastTool":"","first":"2026-12-11T15:15:33.638Z","last":"2026-12-11T19:18:20.675Z","finished":true,"mtimeMs":0},{"session":"oturum-6","kind":"agent","agent":"claude-code-guide","description":"","task":"","jobs":[],"tokens":{"input":26,"cacheWrite":56044,"cacheRead":503383,"output":11255},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":13,"tools":{},"lastTool":"","first":"2026-12-11T15:08:56.557Z","last":"2026-12-11T15:11:42.157Z","finished":true,"mtimeMs":0},{"session":"oturum-6","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":40,"cacheWrite":87636,"cacheRead":1567856,"output":32877},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":20,"tools":{},"lastTool":"","first":"2026-12-11T15:08:02.940Z","last":"2026-12-11T15:14:11.998Z","finished":true,"mtimeMs":0},{"session":"oturum-7","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":28703,"cacheRead":22363,"output":3466},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T14:42:53.673Z","last":"2026-12-11T14:43:32.839Z","finished":true,"mtimeMs":0},{"session":"oturum-7","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":12,"cacheWrite":50621,"cacheRead":113792,"output":8599},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":5,"tools":{},"lastTool":"","first":"2026-12-11T14:39:37.973Z","last":"2026-12-11T14:40:22.516Z","finished":true,"mtimeMs":0},{"session":"oturum-7","kind":"agent","agent":"web-fetch","description":"","task":"","jobs":[],"tokens":{"input":6,"cacheWrite":13402,"cacheRead":16011,"output":2145},"model":"claude-haiku-5-5","models":["claude-haiku-5-5"],"turns":3,"tools":{},"lastTool":"","first":"2026-12-11T14:39:37.967Z","last":"2026-12-11T14:39:52.115Z","finished":true,"mtimeMs":0},{"session":"oturum-7","kind":"patron","agent":"patron","description":"Ana oturum (patron)","task":"","jobs":[],"tokens":{"input":30,"cacheWrite":70352,"cacheRead":1041923,"output":10915},"model":"claude-fable-5-2","models":["claude-fable-5-2"],"turns":15,"tools":{},"lastTool":"","first":"2026-12-11T14:34:40.653Z","last":"2026-12-11T14:50:44.438Z","finished":true,"mtimeMs":0}]};
+const KINDS = [["output", "Çıktı", "--s1"], ["input", "Girdi", "--s2"], ["cacheWrite", "Önbellek yazma", "--s3"], ["cacheRead", "Önbellek okuma", "--s4"]];
+// Desk prop, Turkish role name and wall colour per agent. Unknown agents share the guest room.
+const DESKS = {
+  patron: ["👑", "Patron", "--accent"],
+  "fikir-uretici": ["💡", "Fikir Üretici", "--peach"],
+  "web-arastirmaci": ["🔍", "Web Araştırmacı", "--sky"],
+  "veri-isleyici": ["📊", "Veri İşleyici", "--mint"],
+  "soru-yazari": ["❓", "Soru Yazarı", "--lilac"],
+  senarist: ["✍️", "Senarist", "--pink"],
+  "video-uretici": ["🎬", "Video Üretici", "--peach"],
+  "kalite-kontrol": ["✅", "Kalite Kontrol", "--mint"],
+  "sosyal-medya": ["📱", "Sosyal Medya", "--sky"],
+  analitik: ["📈", "Analitik", "--lilac"],
+  "ilan-takipcisi": ["📢", "İlan Takipçisi", "--pink"],
+  "takvim-planlayici": ["📅", "Takvim Planlayıcı", "--accent"],
+  misafir: ["🧳", "Misafir ajanlar", "--grid"],
+};
+const WORKING_WITHIN = 180_000; // a transcript touched this recently and not marked finished = working
+const fmt = (n) => n.toLocaleString("tr-TR");
+const short = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " Mn" : n >= 1e3 ? (n / 1e3).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " B" : String(n));
+const total = (t) => t.input + t.cacheWrite + t.cacheRead + t.output;
+const sum = (list) => list.reduce((n, r) => n + total(r.tokens), 0);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const $ = (id) => document.getElementById(id);
+const when = (iso) => (iso ? new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+const model = (m) => (m || "").replace("claude-", "");
+const tip = $("tip");
+let data = { runs: [], roster: [] };
+const state = { session: "", job: "", patron: false, desk: "patron" };
+
+// The mascot at a desk: white Van cat, one blue and one amber eye, orange collar (colours of the brand drawing).
+const catSvg = (working, prop) => `
+<svg viewBox="0 0 160 124" aria-hidden="true">
+  <g class="cat">
+    <path class="tail" d="M104 100 Q134 98 132 70 Q131 60 124 62" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+    <ellipse cx="80" cy="92" rx="30" ry="26" fill="#fff" stroke="#bccddd" stroke-width="2.5"/>
+    <path d="M52 34 L55 5 L79 23Z M108 34 L105 5 L81 23Z" fill="#fff" stroke="#bccddd" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M57 28 L58 13 L70 23Z M103 28 L102 13 L90 23Z" fill="#f6b6bd"/>
+    <ellipse cx="80" cy="47" rx="35" ry="30" fill="#fff" stroke="#bccddd" stroke-width="2.5"/>
+    ${working
+      ? `<ellipse cx="66" cy="46" rx="7" ry="8" fill="#4aa3f0" stroke="#1d5fa8" stroke-width="1.5"/><ellipse cx="94" cy="46" rx="7" ry="8" fill="#f2b530" stroke="#8a5a0a" stroke-width="1.5"/><ellipse cx="66" cy="47" rx="2.4" ry="5" fill="#2B2D42"/><ellipse cx="94" cy="47" rx="2.4" ry="5" fill="#2B2D42"/>`
+      : `<path d="M59 47 Q66 53 73 47 M87 47 Q94 53 101 47" fill="none" stroke="#2B2D42" stroke-width="2.5" stroke-linecap="round"/>`}
+    <path d="M76 56 Q80 53 84 56 Q82 60 80 61 Q78 60 76 56Z" fill="#f4a1a9"/>
+    <path d="M80 61 v3 M80 64 Q75 69 70 65 M80 64 Q85 69 90 65" fill="none" stroke="#8a93a6" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M56 72 Q80 82 104 72 L105 78 Q80 89 55 78Z" fill="#e8742a" stroke="#b5531a" stroke-width="1.5"/>
+    <circle cx="80" cy="85" r="4" fill="#4aa3f0" stroke="#1d5fa8" stroke-width="1.2"/>
+  </g>
+  <rect x="58" y="80" width="44" height="22" rx="4" fill="#2B2D42"/>
+  <circle class="${working ? "screen" : ""}" cx="80" cy="91" r="4" fill="${working ? "#FFC93C" : "#565a78"}"/>
+  <rect x="8" y="100" width="144" height="13" rx="6" fill="#C98F5E" stroke="#2B2D42" stroke-width="2.5"/>
+  <path d="M22 113 v11 M138 113 v11" stroke="#2B2D42" stroke-width="5" stroke-linecap="round"/>
+  <ellipse class="${working ? "paw" : ""}" cx="47" cy="99" rx="9" ry="6" fill="#fff" stroke="#bccddd" stroke-width="2"/>
+  <ellipse class="${working ? "paw r" : ""}" cx="113" cy="99" rx="9" ry="6" fill="#fff" stroke="#bccddd" stroke-width="2"/>
+  <text x="126" y="98" font-size="19">${prop}</text>
+  ${working ? "" : `<g class="zzz" fill="#2B2D42" font-family="sans-serif" font-weight="800"><text x="112" y="34" font-size="11">z</text><text x="120" y="26" font-size="14">z</text><text x="130" y="17" font-size="17">Z</text></g>`}
+</svg>`;
+
+const showTip = (event, title, tokens) => {
+  tip.replaceChildren(el("b", { textContent: title }), ...KINDS.map(([k, label]) => el("div", {}, el("span", { textContent: label }), el("span", { textContent: fmt(tokens[k]) }))), el("div", {}, el("span", { textContent: "Toplam" }), el("span", { textContent: fmt(total(tokens)) })));
+  tip.style.display = "block";
+  tip.style.left = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(event.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+};
+const hideTip = () => (tip.style.display = "none");
+
+const group = (runs, keysOf) => {
+  const map = new Map();
+  for (const run of runs) for (const key of keysOf(run)) {
+    const g = map.get(key) ?? { key, runs: 0, tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, models: new Set() };
+    g.runs += 1;
+    for (const [k] of KINDS) g.tokens[k] += run.tokens[k];
+    if (run.model) g.models.add(run.model);
+    map.set(key, g);
+  }
+  return [...map.values()].sort((a, b) => total(b.tokens) - total(a.tokens));
+};
+
+const drawBars = (host, groups) => {
+  host.replaceChildren();
+  if (!groups.length) return host.append(el("div", { className: "empty", textContent: "Bu seçimde kayıt yok." }));
+  const max = Math.max(...groups.map((g) => total(g.tokens)));
+  for (const g of groups.slice(0, 14)) {
+    const bar = el("div", { className: "bar" });
+    for (const [k, , color] of KINDS) {
+      if (!g.tokens[k]) continue;
+      const seg = el("span");
+      seg.style.width = (g.tokens[k] / max) * 100 + "%";
+      seg.style.background = `var(${color})`;
+      bar.append(seg);
+    }
+    const row = el("div", { className: "row" },
+      el("div", { className: "name", title: g.key }, g.key, el("small", { textContent: `${g.runs} çalışma · ${[...g.models].map(model).join(", ")}` })),
+      bar,
+      el("div", { className: "num", textContent: short(total(g.tokens)) }));
+    row.addEventListener("mousemove", (e) => showTip(e, g.key, g.tokens));
+    row.addEventListener("mouseleave", hideTip);
+    host.append(row);
+  }
+};
+
+const fillSelect = (select, options, value) => {
+  select.replaceChildren(...options.map(([v, label]) => el("option", { value: v, textContent: label })));
+  select.value = options.some(([v]) => v === value) ? value : "";
+};
+
+// ---- office: one desk per agent of the project, patron first, everything else in the guest room ----
+const desks = () => {
+  const now = Date.parse(data.generatedAt);
+  const today = new Date(now).toDateString();
+  const names = ["patron", ...data.roster.map((a) => a.name)];
+  const list = names.map((name) => ({ name, info: data.roster.find((a) => a.name === name), runs: [] }));
+  const guest = { name: "misafir", runs: [] };
+  for (const run of data.runs) (list.find((d) => d.name === run.agent) ?? guest).runs.push(run);
+  if (guest.runs.length) list.push(guest);
+  for (const desk of list) {
+    desk.latest = desk.runs[0]; // runs arrive newest first
+    desk.active = desk.runs.filter((r) => r.finished !== true && now - r.mtimeMs < WORKING_WITHIN);
+    desk.working = desk.active.length > 0;
+    desk.today = desk.runs.filter((r) => new Date(r.first).toDateString() === today);
+  }
+  return list;
+};
+
+const drawOffice = (list) => {
+  $("office").replaceChildren(...list.map((desk) => {
+    const [prop, title, tone] = DESKS[desk.name] ?? DESKS.misafir;
+    const current = desk.active[0] ?? desk.latest;
+    const line = desk.working ? current.lastTool || "çalışıyor" : desk.latest ? `son: ${when(desk.latest.last)}` : "henüz çalışmadı";
+    const room = el("div", { className: `room ${desk.working ? "working" : "asleep"} ${desk.name === "patron" ? "patron" : ""} ${state.desk === desk.name ? "sel" : ""}`, tabIndex: 0 });
+    room.setAttribute("role", "button");
+    room.style.setProperty("--tone", `var(${tone})`);
+    const figure = el("div");
+    figure.innerHTML = catSvg(desk.working, prop);
+    figure.append(el("div", { className: "tag" },
+      el("b", {}, el("i"), title),
+      desk.working ? el("small", { textContent: line }) : ""));
+    room.title = `${title}: ${desk.working ? "çalışıyor" : "uyuyor"} · bugün ${short(sum(desk.today))} token`;
+    room.append(el("div", { className: "rug" }), el("div", { className: "stand" }, figure));
+    room.setAttribute("aria-label", `${title}, ${desk.working ? "çalışıyor" : "uyuyor"}`);
+    room.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); state.desk = desk.name; render(); } });
+    room.addEventListener("click", () => { state.desk = desk.name; render(); });
+    return room;
+  }));
+};
+
+const drawDetail = (list) => {
+  const desk = list.find((d) => d.name === state.desk) ?? list[0];
+  const [prop, title] = DESKS[desk.name] ?? DESKS.misafir;
+  const current = desk.active[0] ?? desk.latest;
+  const all = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+  for (const r of desk.runs) for (const [k] of KINDS) all[k] += r.tokens[k];
+  const used = [...new Set(desk.runs.map((r) => model(r.model)).filter(Boolean))];
+  const dl = el("dl", { className: "kv" });
+  const add = (k, ...v) => dl.append(el("dt", { textContent: k }), el("dd", {}, ...v));
+  add("Durum", el("span", { className: `pill ${desk.working ? "on" : ""}`, textContent: desk.working ? "çalışıyor" : "uyuyor" }));
+  add("Model", used.join(", ") || "–", desk.info?.model ? ` (tanımlı: ${desk.info.model})` : "");
+  add(desk.working ? "Şu an" : "Son iş", current ? `${current.description || current.task || "–"}` : "–");
+  if (current?.jobs?.length) add("İş no", current.jobs.join(", "));
+  if (current?.lastTool) add("Son adım", current.lastTool);
+  if (current) add("Son hareket", when(current.last));
+  add("Bugün", `${fmt(sum(desk.today))} token · ${desk.today.length} çalışma`);
+  add("Toplam", `${fmt(total(all))} token · ${desk.runs.length} çalışma`);
+  for (const [k, label] of KINDS) add(label, fmt(all[k]));
+  const recent = el("div", { className: "mini" }, ...desk.runs.slice(0, 6).map((r) => el("div", {}, el("span", { title: r.task, textContent: `${when(r.first)} · ${r.description || r.task || r.agent}` }), el("span", { textContent: short(total(r.tokens)) }))));
+  $("detail").replaceChildren(
+    el("div", { className: "who" }, el("span", { textContent: prop }), el("h2", { textContent: title, style: "margin:0" })),
+    el("p", { textContent: desk.name === "patron" ? "Ana oturum: işi dağıtır, toplar, teslim eder." : desk.name === "misafir" ? "Projeye ait olmayan yardımcı ajanlar (web-fetch, genel amaçlı vb.)." : (desk.info?.description ?? "").split(". ")[0] }),
+    dl,
+    desk.runs.length ? recent : el("div", { className: "empty", textContent: "Bu ajan henüz hiç çalışmadı." }));
+};
+
+const render = () => {
+  const list = desks();
+  drawOffice(list);
+  drawDetail(list);
+  const awake = list.filter((d) => d.working).length;
+  const today = list.reduce((n, d) => n + sum(d.today), 0);
+  $("sub").textContent = `Ofiste ${awake} ajan çalışıyor, ${list.length - awake} ajan uyuyor. Bugün toplam ${short(today)} token. Bir masaya tıkla, ayrıntısı sağda. Son güncelleme ${new Date(data.generatedAt).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${SNAPSHOT ? " (anlık kopya, canlı değil)" : " (5 sn'de bir)"}; sayılar token, ücret değil.`;
+
+  const sessions = new Map();
+  for (const r of data.runs) if (!sessions.has(r.session) || r.kind === "patron") sessions.set(r.session, r);
+  fillSelect($("fSession"), [["", "Tümü"], ...[...sessions.entries()].map(([id, r]) => [id, `${when(r.first)} · ${(r.task || id).slice(0, 44)}`])], state.session);
+  state.session = $("fSession").value;
+  const inSession = data.runs.filter((r) => !state.session || r.session === state.session);
+  fillSelect($("fJob"), [["", "Tümü"], ...[...new Set(inSession.flatMap((r) => r.jobs))].sort().reverse().map((j) => [j, j])], state.job);
+  state.job = $("fJob").value;
+  const runs = inSession.filter((r) => !state.job || r.jobs.includes(state.job));
+  const agents = runs.filter((r) => r.kind === "agent");
+  const patron = runs.filter((r) => r.kind === "patron");
+  const out = (rs) => rs.reduce((n, r) => n + r.tokens.output, 0);
+  const tile = (k, v, n) => el("div", { className: "card tile" }, el("div", { className: "k", textContent: k }), el("div", { className: "v", textContent: v }), el("div", { className: "n", textContent: n }));
+  $("tiles").replaceChildren(
+    tile("Ajanların toplam tokeni", short(sum(agents)), `${fmt(out(agents))} çıktı tokeni`),
+    tile("Ajan çalışması", fmt(agents.length), `${new Set(agents.map((r) => r.agent)).size} farklı ajan`),
+    tile("Patron oturumu", state.job ? "–" : short(sum(patron)), state.job ? "işe göre ayrılamıyor" : `${fmt(out(patron))} çıktı tokeni`),
+    tile("Kullanılan model", fmt(new Set(runs.map((r) => r.model).filter(Boolean)).size), [...new Set(runs.map((r) => model(r.model)).filter(Boolean))].join(", ")));
+  const charted = state.patron ? runs : agents;
+  for (const id of ["legend1", "legend2"]) $(id).replaceChildren(...KINDS.map(([, label, color]) => { const i = el("i"); i.style.background = `var(${color})`; return el("span", {}, i, label); }));
+  drawBars($("byAgent"), group(charted, (r) => [r.agent]));
+  drawBars($("byJob"), group(charted, (r) => (r.jobs.length ? r.jobs : [r.kind === "patron" ? "(patron)" : "(işe bağlı değil)"])));
+  const head = el("tr", {}, ...["Başlangıç", "Ajan", "Model", "İş", "Görev"].map((t) => el("th", { textContent: t })), ...["Tur", "Çıktı", "Toplam"].map((t) => el("th", { className: "num", textContent: t })));
+  const body = runs.slice(0, 200).map((r) => {
+    const tr = el("tr", {},
+      el("td", { textContent: when(r.first) }),
+      el("td", { textContent: r.agent }),
+      el("td", { textContent: model(r.model) }),
+      el("td", { textContent: r.jobs.join(", ") }),
+      el("td", { className: "task" }, el("b", { textContent: r.description }), r.task),
+      el("td", { className: "num", textContent: fmt(r.turns) }),
+      el("td", { className: "num", textContent: fmt(r.tokens.output) }),
+      el("td", { className: "num", textContent: fmt(total(r.tokens)) }));
+    tr.addEventListener("mousemove", (e) => showTip(e, `${r.agent} · ${r.description || ""}`, r.tokens));
+    tr.addEventListener("mouseleave", hideTip);
+    return tr;
+  });
+  $("runs").replaceChildren(head, ...body);
+};
+
+const load = async () => {
+  try {
+    data = SNAPSHOT ?? (await (await fetch("/api/data")).json());
+    render();
+  } catch (error) {
+    $("sub").textContent = "Veri alınamadı: " + error.message;
+  }
+};
+$("fSession").addEventListener("change", (e) => { state.session = e.target.value; state.job = ""; render(); });
+$("fJob").addEventListener("change", (e) => { state.job = e.target.value; render(); });
+$("fPatron").addEventListener("change", (e) => { state.patron = e.target.checked; render(); });
+// Shrink the floor to the space it has (its tilted footprint is about 900 px wide).
+const fit = () => $("office").style.setProperty("--fit", Math.min(1, $("iso").clientWidth / 980).toFixed(3));
+addEventListener("resize", fit);
+fit();
+load();
+if (!SNAPSHOT) setInterval(load, 5000);
+</script>
+</body>
+</html>
